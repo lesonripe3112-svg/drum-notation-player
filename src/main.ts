@@ -14,7 +14,7 @@ import { Player } from './player';
 import { DRUM_LABELS, type Hit, type Song, type SongKind } from './song';
 import type { SoundId } from './sounds';
 import { SongEditor, stepsPerBeat, type EditorMode } from './editor';
-import { LivePlay, drumOf } from './live';
+import { LiveFeet } from './live';
 import { LiveMenu } from './liveMenu';
 import { deleteSong, loadLibrary, saveSong } from './library';
 import { canDownload, downloadMidi } from './download';
@@ -200,6 +200,7 @@ ui.groove.addEventListener('change', () => {
   if (!song) return;
   lastPicked[shownKind] = ui.groove.value;
   loadSong(song);
+  ui.groove.blur(); // so the keys play drums and not this list
 });
 
 function loadSong(song: Song) {
@@ -278,6 +279,7 @@ const playsAs = (kind: SongKind) =>
   kind === 'fill' ? `Saved as a fill: each bar comes after ${GROOVE_BARS} bars of groove.` : `Saved as a ${kind}: it plays as written.`;
 
 async function importFile(file: File) {
+  setTab(false);
   if (file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name)) {
     player.pause();
     refreshPlay();
@@ -555,6 +557,7 @@ document.addEventListener('keydown', (e) => {
     else if (photoPanel.isOpen) photoPanel.close();
     return;
   }
+  if (liveTab) return; // the song is not in sight
   if (e.target instanceof HTMLButtonElement && !photoPanel.isOpen && (e.code === 'Space' || e.key === 'Enter')) {
     if (e.code === 'Space' && e.target !== ui.play) {
       // Space always plays/pauses, even after tapping a note or menu button
@@ -617,7 +620,7 @@ let lastBeat = 0;
 function onHit(hit: Hit) {
   showHit(hit, timeline.pieces.get(hit)!);
 }
-/** Lights up and moves the piece. `color` is for hits that no stick on the screen plays. */
+/** Lights up and moves the piece. `color` is for live hits, which no stick plays. */
 function showHit(hit: Omit<Hit, 'beat'>, pieceId: PieceId, color?: number) {
   const piece = kit.pieces[pieceId];
   if (color !== undefined) {
@@ -650,39 +653,52 @@ function fireHitsBetween(from: number, to: number) {
   }
 }
 
-// ---------- playing live on a MIDI device ----------
+// ---------- the two tabs: songs from MIDI, or playing live with keys or a MIDI device ----------
 const LIVE_COLOR = 0x22c55e;
-const live = new LivePlay(kit, sticks);
-function liveHit(sound: SoundId, velocity: number) {
+const liveFeet = new LiveFeet(kit);
+let liveTab = false;
+function liveHit(sound: SoundId, velocity: number, fromKey = false) {
   const { ctx } = player.kit;
   const now = performance.now() / 1000;
   lastTouch = performance.now();
-  // Browsers keep the sound off until the first tap on the page
+  // Browsers keep the sound off until the first tap or key
   if (ctx.state === 'running') player.kit.play(sound, ctx.currentTime, velocity);
+  else if (fromKey) void player.kit.unlock().then(() => performance.now() / 1000 - now < 0.3 && player.kit.play(sound, ctx.currentTime, velocity));
   else toast('Tap the screen once to turn the sound on.');
-  const limb = live.limbFor(sound, now);
-  const hit = { drum: drumOf(sound), limb, velocity };
-  // While a song plays, the sticks keep showing the song, and your own hits light up green
-  if (player.playing) showHit(hit, pieceFor(sound), LIVE_COLOR);
-  else {
-    live.strike(sound, limb, velocity, now);
-    showHit(hit, pieceFor(sound));
-  }
+  liveFeet.strike(sound, now);
+  showHit({ drum: sound === 'crash2' ? 'crash' : sound, limb: 'R', velocity }, pieceFor(sound), LIVE_COLOR);
 }
-const liveMenu = new LiveMenu(byId('liveMenu'), byId<HTMLButtonElement>('liveBtn'), { unlock: () => player.kit.unlock(), play: liveHit, toast });
+const liveMenu = new LiveMenu(byId('liveMenu'), byId<HTMLButtonElement>('liveBtn'), { unlock: () => player.kit.unlock(), play: liveHit, toast, active: () => liveTab && !photoPanel.isOpen });
 for (const type of ['pointerup', 'keydown']) window.addEventListener(type, () => void player.kit.unlock(), { once: true });
+
+function setTab(toLive: boolean) {
+  if (toLive === liveTab) return;
+  liveTab = toLive;
+  document.body.classList.toggle('live', toLive); // hides what the other tab needs, see style.css
+  byId('tabMidi').setAttribute('aria-pressed', String(!toLive));
+  byId('tabLive').setAttribute('aria-pressed', String(toLive));
+  for (const stick of Object.values(sticks)) stick.object.visible = stick.label.visible = !toLive;
+  if (toLive) {
+    player.pause();
+    refreshPlay();
+    setEditorOpen(false);
+    setMenu(false);
+    for (const p of pops) p.age = 1; // gone in the next picture
+  }
+  volumeMenu.open(false);
+  liveMenu.open(toLive);
+}
+byId('tabMidi').addEventListener('click', () => setTab(false));
+byId('tabLive').addEventListener('click', () => setTab(true));
 
 let wasPlaying = false;
 let wasLive = false;
 let shownTimeline = timeline;
 const crossing = new Crossing();
 function animateSticks(beat: number, dt: number, time: number) {
-  if (live.active && (player.playing || timeline !== shownTimeline)) live.stop();
-  if (live.active) {
-    if (!wasLive) crossing.reset();
+  if (liveTab) {
     wasLive = true;
-    wasPlaying = false;
-    live.animate(performance.now() / 1000, dt, crossing);
+    liveFeet.animate(performance.now() / 1000, dt);
     return;
   }
   const changed = player.playing !== wasPlaying || timeline !== shownTimeline || wasLive;

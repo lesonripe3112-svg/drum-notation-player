@@ -47,7 +47,12 @@ select option { background: #1b1f27; }
   pointer-events: none;
 }
 .top > * { pointer-events: auto; }
-.brand { font-weight: 700; letter-spacing: 0.02em; }
+.tabs { flex: none; background: rgba(20, 23, 30, 0.6); }
+.tabs button { padding: 8px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+/* The Play live tab shows only what playing needs, and the song tab nothing about keys and pads */
+body.live :is(.kinds, #groove, #importBtn, #editBtn, #downloadBtn, .legend, .now, .count, #stop, #play, #loop, .tempo),
+body:not(.live) #liveBtn { display: none; }
+body.live .bar { grid-template-columns: 1fr; }
 
 .legend {
   position: fixed; top: calc(var(--top-h) + env(safe-area-inset-top)); left: 14px;
@@ -104,7 +109,7 @@ body.editing .legend { display: none; }
 }
 .icon { width: 44px; height: 44px; padding: 0; font-size: 18px; }
 .icon.small { width: 36px; height: 36px; }
-.toggle { height: 44px; }
+.toggle { height: 44px; white-space: nowrap; }
 .toggle.on { background: rgba(59, 130, 246, 0.25); border-color: rgba(59, 130, 246, 0.6); }
 .tempo { display: flex; align-items: center; gap: 8px; }
 .tempo input { width: 160px; accent-color: #fff; }
@@ -216,9 +221,19 @@ button.note:active { transform: scale(0.85); }
 .live-menu { padding: 12px 14px 14px; gap: 10px; }
 .live-menu p { margin: 0; font-size: 14px; line-height: 1.4; user-select: text; }
 .live-menu a { color: #93c5fd; overflow-wrap: anywhere; font-size: 14px; }
-.live-pad { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.live-actions { display: flex; gap: 8px; }
-.menu .live-actions button { display: block; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); padding: 8px 12px; }
+.live-menu { left: 14px; transform: none; width: min(400px, calc(100vw - 20px)); max-height: calc(100dvh - var(--footer-h, 100px) - var(--top-h) - 20px); overflow-y: auto; }
+.live-inputs { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.live-inputs p { min-height: 2.8em; }
+.live-drums { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.menu .live-drums button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; }
+.live-drums span { color: var(--text); }
+.live-drums .keys { display: flex; gap: 4px; }
+.live-drums kbd { min-width: 24px; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 5px; background: rgba(255, 255, 255, 0.1); font-size: 12px; font-weight: 600; font-family: inherit; line-height: 1.4; text-align: center; }
+.menu .live-drums button[aria-pressed='true'] { border-color: #3b82f6; background: rgba(59, 130, 246, 0.25); }
+.live-drums .played { animation: played 0.35s ease-out; }
+@keyframes played { from { background: rgba(34, 197, 94, 0.6); } }
+.live-menu .pill { justify-self: start; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); padding: 8px 12px; }
+.live-menu .pill.small { padding: 5px 10px; }
 .credit { margin: 4px 12px 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 12px; line-height: 1.4; color: var(--muted); }
 .credit a { color: inherit; }
 
@@ -261,16 +276,17 @@ button.note:active { transform: scale(0.85); }
 .drop[hidden] { display: none; }
 
 /* The types get a row of their own above the song */
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   :root { --top-h: 102px; }
   .top { flex-wrap: wrap; row-gap: 8px; }
-  .brand { display: none; }
-  .kinds { margin-right: calc(100% - 260px); } /* leaves the rest of the row to the view buttons */
+  .kinds { margin-right: calc(100% - 480px); } /* leaves the rest of the row to the view buttons */
+  body.live { --top-h: 56px; }
   body.editing .now { display: none; }
 }
 @media (max-width: 700px) {
-  .kinds { flex: 1 0 100%; margin-right: 0; }
-  .kinds button { flex: 1; }
+  :root { --top-h: 148px; }
+  .kinds, .tabs { flex: 1 0 100%; margin-right: 0; }
+  .kinds button, .tabs button { flex: 1; }
   .kind-field { font-size: 0; gap: 0; }
   .kind-field select { font-size: 16px; }
   .top { gap: 8px; padding-left: 10px; padding-right: 10px; }
@@ -295,11 +311,10 @@ button.note:active { transform: scale(0.85); }
   .tempo input { flex: 1; width: auto; }
   .views { top: auto; bottom: calc(var(--footer-h, 180px) + 14px); right: 10px; flex-direction: column; transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
   body:has(.bar.pulling) .views { transition: none; }
-  .brand { display: none; }
   body.editing .views { display: none; }
 }
-/* Room for all the buttons on a narrow phone */
-@media (max-width: 480px) {
-  .controls .word { display: none; }
-  .toggle { min-width: 44px; }
+/* Small windows: the slider gives way, so that the whole bar fits */
+@media (min-width: 701px) and (max-width: 860px) {
+  .count { min-width: 0; }
+  .tempo input { width: clamp(50px, calc(100vw - 650px), 160px); }
 }

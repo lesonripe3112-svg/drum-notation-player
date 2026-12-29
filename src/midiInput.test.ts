@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { readHit, soundForNote } from './midiInput';
-import { LiveHands } from './sticking';
 
 describe('live MIDI', () => {
   it('reads hits on any channel and ignores everything else', () => {
@@ -17,21 +16,5 @@ describe('live MIDI', () => {
     expect(soundForNote(60, {})).toBeUndefined();
     expect(soundForNote(60, { 60: 'ride' })).toBe('ride');
     expect(soundForNote(38, { 38: 'crossStick' })).toBe('crossStick');
-  });
-});
-
-describe('hands for live hits', () => {
-  it('keeps the right hand on the hi-hat and plays the backbeat with the left', () => {
-    const h = new LiveHands();
-    expect(h.next('hihat', 0)).toBe('R');
-    expect(h.next('kick', 0.001)).toBe('RF');
-    expect(h.next('hihat', 0.25)).toBe('R');
-    expect(h.next('hihat', 0.5)).toBe('R');
-    expect(h.next('snare', 0.505)).toBe('L');
-    expect(h.next('hihat', 0.75)).toBe('R');
-  });
-  it('alternates hands in a roll', () => {
-    const h = new LiveHands();
-    expect([0, 0.1, 0.2, 0.3].map((t) => h.next('snare', t))).toEqual(['R', 'L', 'R', 'L']);
   });
 });
