@@ -1,4 +1,4 @@
-// The "Play live" menu: plays the drums with the computer keyboard or a MIDI device,
+// The "Keys and pads" menu of the Play live tab: plays the drums with the computer keyboard or a MIDI device,
 // and sets which drum each key and pad plays.
 
 import { changeKey, keyName, keysOf, USUAL_KEYS, type KeyMap } from './keys';
@@ -44,8 +44,8 @@ interface Actions {
   /** Turns the sound on. Must run inside a tap. */
   unlock(): Promise<void>;
   play(sound: SoundId, velocity: number, fromKey?: boolean): void;
-  /** False while the keyboard is needed for something else. */
-  keysFree(): boolean;
+  /** Whether hits should sound now. */
+  active(): boolean;
   toast(text: string, error?: boolean): void;
 }
 
@@ -135,7 +135,7 @@ export class LiveMenu {
 
   private devicesChanged() {
     const { devices } = this.midi;
-    if (!this.isOpen) this.actions.toast(devices.length ? `Connected: ${devices.join(', ')}. Hit a pad to play.` : 'The MIDI device was disconnected.');
+    if (!this.isOpen && this.actions.active()) this.actions.toast(devices.length ? `Connected: ${devices.join(', ')}. Hit a pad to play.` : 'The MIDI device was disconnected.');
     this.render();
   }
 
@@ -164,7 +164,7 @@ export class LiveMenu {
     const sound = this.saved.keys[e.code];
     const at = e.target;
     const typing = at instanceof HTMLSelectElement || (at instanceof HTMLInputElement && at.type !== 'range');
-    if (!sound || e.repeat || typing || !this.actions.keysFree()) return;
+    if (!sound || e.repeat || typing || !this.actions.active()) return;
     if (!this.hasKeyboard) {
       this.hasKeyboard = true;
       this.render();
@@ -173,6 +173,7 @@ export class LiveMenu {
   }
 
   private hit(note: number, velocity: number) {
+    if (!this.actions.active()) return;
     if (this.changing) {
       this.saved.pads[note] = this.changing;
       this.save();
@@ -183,7 +184,7 @@ export class LiveMenu {
     else if (this.isOpen) this.hint.textContent = 'That pad has no drum yet. Tap a drum here, then hit the pad again.';
     else if (!this.told.has(note)) {
       this.told.add(note);
-      this.actions.toast('That pad has no drum yet. Open "Play live", tap a drum, then hit the pad.');
+      this.actions.toast('That pad has no drum yet. Open "Keys and pads", tap a drum, then hit the pad.');
     }
   }
 

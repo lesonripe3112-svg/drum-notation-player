@@ -47,7 +47,12 @@ select option { background: #1b1f27; }
   pointer-events: none;
 }
 .top > * { pointer-events: auto; }
-.brand { font-weight: 700; letter-spacing: 0.02em; }
+.tabs { flex: none; background: rgba(20, 23, 30, 0.6); }
+.tabs button { padding: 8px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+/* The Play live tab shows only what playing needs, and the song tab nothing about keys and pads */
+body.live :is(.kinds, #groove, #importBtn, #editBtn, #downloadBtn, .legend, .now, .count, #stop, #play, #loop, .tempo),
+body:not(.live) #liveBtn { display: none; }
+body.live .bar { grid-template-columns: 1fr; }
 
 .legend {
   position: fixed; top: calc(var(--top-h) + env(safe-area-inset-top)); left: 14px;
@@ -271,16 +276,17 @@ button.note:active { transform: scale(0.85); }
 .drop[hidden] { display: none; }
 
 /* The types get a row of their own above the song */
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   :root { --top-h: 102px; }
   .top { flex-wrap: wrap; row-gap: 8px; }
-  .brand { display: none; }
-  .kinds { margin-right: calc(100% - 260px); } /* leaves the rest of the row to the view buttons */
+  .kinds { margin-right: calc(100% - 480px); } /* leaves the rest of the row to the view buttons */
+  body.live { --top-h: 56px; }
   body.editing .now { display: none; }
 }
 @media (max-width: 700px) {
-  .kinds { flex: 1 0 100%; margin-right: 0; }
-  .kinds button { flex: 1; }
+  :root { --top-h: 148px; }
+  .kinds, .tabs { flex: 1 0 100%; margin-right: 0; }
+  .kinds button, .tabs button { flex: 1; }
   .kind-field { font-size: 0; gap: 0; }
   .kind-field select { font-size: 16px; }
   .top { gap: 8px; padding-left: 10px; padding-right: 10px; }
@@ -305,16 +311,10 @@ button.note:active { transform: scale(0.85); }
   .tempo input { flex: 1; width: auto; }
   .views { top: auto; bottom: calc(var(--footer-h, 180px) + 14px); right: 10px; flex-direction: column; transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
   body:has(.bar.pulling) .views { transition: none; }
-  .brand { display: none; }
   body.editing .views { display: none; }
 }
-/* Room for all the buttons on narrow phones and small windows */
-@media (max-width: 480px), (min-width: 701px) and (max-width: 940px) {
-  .controls .word { display: none; }
-  .toggle { min-width: 44px; }
-}
-@media (min-width: 701px) and (max-width: 940px) {
+/* Small windows: the slider gives way, so that the whole bar fits */
+@media (min-width: 701px) and (max-width: 860px) {
   .count { min-width: 0; }
-  .count .dot { width: 8px; height: 8px; }
-  .tempo input { width: clamp(50px, calc(100vw - 660px), 160px); }
+  .tempo input { width: clamp(50px, calc(100vw - 650px), 160px); }
 }

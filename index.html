@@ -11,7 +11,10 @@
     <canvas id="scene"></canvas>
 
     <header class="top">
-      <div class="brand">Drum Player</div>
+      <div class="seg tabs" role="group" aria-label="What to do">
+        <button id="tabMidi" aria-pressed="true">Play from MIDI</button>
+        <button id="tabLive" aria-pressed="false">Play live</button>
+      </div>
       <div id="kinds" class="seg kinds" role="group" aria-label="Type of beat">
         <button data-kind="groove">Grooves</button>
         <button data-kind="fill">Fills</button>
@@ -35,7 +38,7 @@
       <p class="credit">Drum sounds: <a href="https://www.bandshed.net/avldrumkits/" target="_blank" rel="noopener">AVL Drumkits</a> by Glen MacArthur, edited, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
     </div>
 
-    <div id="liveMenu" class="menu volume-menu live-menu" role="group" aria-label="Play live" hidden>
+    <div id="liveMenu" class="menu volume-menu live-menu" role="group" aria-label="Keys and pads" hidden>
       <div id="liveInputs" class="live-inputs">
         <p id="liveHint" role="status"></p>
         <div id="liveDrums" class="live-drums"></div>
@@ -141,9 +144,9 @@
       <div class="controls">
         <button id="stop" class="icon" aria-label="Back to start">⏮</button>
         <button id="play" class="play" aria-label="Play">▶</button>
-        <button id="loop" class="toggle on" aria-pressed="true" aria-label="Loop">⟳<span class="word"> Loop</span></button>
-        <button id="volumeBtn" class="toggle" aria-expanded="false" aria-controls="volumeMenu" aria-label="Volume" title="Volume">♪<span class="word"> Volume</span></button>
-        <button id="liveBtn" class="toggle" aria-expanded="false" aria-controls="liveMenu" title="Play the drums with your keyboard or a MIDI device">◉ Play live</button>
+        <button id="loop" class="toggle on" aria-pressed="true" aria-label="Loop">⟳ Loop</button>
+        <button id="volumeBtn" class="toggle" aria-expanded="false" aria-controls="volumeMenu" aria-label="Volume" title="Volume">♪ Volume</button>
+        <button id="liveBtn" class="toggle" aria-expanded="false" aria-controls="liveMenu" title="See and change which key or pad plays which drum">⌨ Keys and pads</button>
       </div>
       <div class="tempo">
         <button id="slower" class="icon small" aria-label="Slower">−</button>
