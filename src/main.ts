@@ -9,9 +9,13 @@ import { buildKit } from './kit';
 import { floorTexture, studio } from './parts';
 import { HAND_COLORS, handPose, LimbTimeline, Stick } from './limbs';
 import { beaterPose } from './motion';
+import { pieceFor, type PieceId } from './pieces';
 import { Player } from './player';
 import { DRUM_LABELS, type Hit, type Song, type SongKind } from './song';
+import type { SoundId } from './sounds';
 import { SongEditor, stepsPerBeat, type EditorMode } from './editor';
+import { LivePlay, drumOf } from './live';
+import { LiveMenu } from './liveMenu';
 import { deleteSong, loadLibrary, saveSong } from './library';
 import { canDownload, downloadMidi } from './download';
 import { parseMidi } from './midi';
@@ -547,6 +551,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!importMenu.hidden) setMenu(false);
     else if (volumeMenu.isOpen) volumeMenu.open(false);
+    else if (liveMenu.isOpen) liveMenu.open(false);
     else if (photoPanel.isOpen) photoPanel.close();
     return;
   }
@@ -610,8 +615,15 @@ function updateNow(beat: number) {
 let lastBeat = 0;
 
 function onHit(hit: Hit) {
-  const piece = kit.pieces[timeline.pieces.get(hit)!];
-  if (hit.limb === 'L' || hit.limb === 'R') {
+  showHit(hit, timeline.pieces.get(hit)!);
+}
+/** Lights up and moves the piece. `color` is for hits that no stick on the screen plays. */
+function showHit(hit: Omit<Hit, 'beat'>, pieceId: PieceId, color?: number) {
+  const piece = kit.pieces[pieceId];
+  if (color !== undefined) {
+    piece.flash = 0.6 + 0.4 * hit.velocity;
+    piece.flashColor.setHex(color);
+  } else if (hit.limb === 'L' || hit.limb === 'R') {
     piece.flash = 0.6 + 0.4 * hit.velocity;
     piece.flashColor.setHex(HAND_COLORS[hit.limb]);
     spawnPop(hit.limb, kit.spots[hit.drum] ?? piece.hitPoint);
@@ -638,11 +650,43 @@ function fireHitsBetween(from: number, to: number) {
   }
 }
 
+// ---------- playing live on a MIDI device ----------
+const LIVE_COLOR = 0x22c55e;
+const live = new LivePlay(kit, sticks);
+function liveHit(sound: SoundId, velocity: number) {
+  const { ctx } = player.kit;
+  const now = performance.now() / 1000;
+  lastTouch = performance.now();
+  // Browsers keep the sound off until the first tap on the page
+  if (ctx.state === 'running') player.kit.play(sound, ctx.currentTime, velocity);
+  else toast('Tap the screen once to turn the sound on.');
+  const limb = live.limbFor(sound, now);
+  const hit = { drum: drumOf(sound), limb, velocity };
+  // While a song plays, the sticks keep showing the song, and your own hits light up green
+  if (player.playing) showHit(hit, pieceFor(sound), LIVE_COLOR);
+  else {
+    live.strike(sound, limb, velocity, now);
+    showHit(hit, pieceFor(sound));
+  }
+}
+const liveMenu = new LiveMenu(byId('liveMenu'), byId<HTMLButtonElement>('liveBtn'), { unlock: () => player.kit.unlock(), play: liveHit, toast });
+for (const type of ['pointerup', 'keydown']) window.addEventListener(type, () => void player.kit.unlock(), { once: true });
+
 let wasPlaying = false;
+let wasLive = false;
 let shownTimeline = timeline;
 const crossing = new Crossing();
 function animateSticks(beat: number, dt: number, time: number) {
-  const changed = player.playing !== wasPlaying || timeline !== shownTimeline;
+  if (live.active && (player.playing || timeline !== shownTimeline)) live.stop();
+  if (live.active) {
+    if (!wasLive) crossing.reset();
+    wasLive = true;
+    wasPlaying = false;
+    live.animate(performance.now() / 1000, dt, crossing);
+    return;
+  }
+  const changed = player.playing !== wasPlaying || timeline !== shownTimeline || wasLive;
+  wasLive = false;
   wasPlaying = player.playing;
   shownTimeline = timeline;
   for (const hand of ['L', 'R'] as const) {
@@ -675,6 +719,7 @@ function animateSticks(beat: number, dt: number, time: number) {
     back = beaterPose((beat - foot.prev.beat) * sec, (foot.next.beat - foot.prev.beat) * sec);
   }
   kit.setKick(back);
+  kit.setHat(timeline.hatOpen(beat, player.bpm));
 }
 
 const clock = new THREE.Clock();
@@ -720,7 +765,6 @@ function frame() {
     piece.skin?.update(dt);
   }
   animateSticks(beat, dt, clock.elapsedTime);
-  kit.setHat(timeline.hatOpen(beat, player.bpm));
 
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i];

@@ -63,3 +63,30 @@ export function suggestStickings(song: Song): void {
 function score(h: Hit) {
   return (CYMBALS.has(h.drum) && h.drum !== 'crash' ? 100 : 0) + SIDE[h.drum];
 }
+
+/** Live hits this close (in seconds) are one movement of both hands. */
+const LIVE_TOGETHER = 0.03;
+/** Single strokes closer than this alternate hands. */
+const LIVE_ALTERNATE = 0.32;
+/** One hand keeps time on a cymbal, unless the notes are faster than this. */
+const LIVE_ONE_HAND = 0.13;
+
+/** Guesses the hand or foot of each hit while it is played, from the hits before it only. */
+export class LiveHands {
+  private last: { limb: 'L' | 'R'; time: number; cymbal: boolean } | null = null;
+
+  next(drum: DrumId, time: number): Hit['limb'] {
+    if (drum === 'kick') return 'RF';
+    if (drum === 'hihatPedal') return 'LF';
+    const cymbal = CYMBALS.has(drum);
+    const gap = this.last ? time - this.last.time : Infinity;
+    const other = this.last?.limb === 'R' ? 'L' : 'R';
+    let limb: 'L' | 'R' = 'R';
+    if (gap <= LIVE_TOGETHER) limb = other;
+    else if (drum === 'crossStick') limb = 'L';
+    else if (cymbal && this.last?.cymbal && gap >= LIVE_ONE_HAND) limb = 'R';
+    else if (gap < LIVE_ALTERNATE) limb = other;
+    this.last = { limb, time, cymbal };
+    return limb;
+  }
+}
