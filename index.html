@@ -35,6 +35,16 @@
       <p class="credit">Drum sounds: <a href="https://www.bandshed.net/avldrumkits/" target="_blank" rel="noopener">AVL Drumkits</a> by Glen MacArthur, edited, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
     </div>
 
+    <div id="liveMenu" class="menu volume-menu live-menu" role="group" aria-label="Play live" hidden>
+      <p id="liveStatus" role="status"></p>
+      <a id="liveElsewhere" href="https://lesonripe3112-svg.github.io/drum-notation-player/" target="_blank" rel="noopener" hidden>lesonripe3112-svg.github.io/drum-notation-player</a>
+      <label id="livePad" class="live-pad" hidden><span id="livePadNote"></span><select id="livePadSound"></select></label>
+      <div class="live-actions">
+        <button id="liveConnect" class="pill"></button>
+        <button id="liveReset" class="pill">Reset pads</button>
+      </div>
+    </div>
+
     <section id="editor" class="editor" hidden aria-label="Song editor">
       <div class="editor-head">
         <strong id="editorTitle"></strong>
@@ -130,8 +140,9 @@
       <div class="controls">
         <button id="stop" class="icon" aria-label="Back to start">⏮</button>
         <button id="play" class="play" aria-label="Play">▶</button>
-        <button id="loop" class="toggle on" aria-pressed="true" aria-label="Loop">⟳ Loop</button>
-        <button id="volumeBtn" class="toggle" aria-expanded="false" aria-controls="volumeMenu" title="Volume">♪ Volume</button>
+        <button id="loop" class="toggle on" aria-pressed="true" aria-label="Loop">⟳<span class="word"> Loop</span></button>
+        <button id="volumeBtn" class="toggle" aria-expanded="false" aria-controls="volumeMenu" aria-label="Volume" title="Volume">♪<span class="word"> Volume</span></button>
+        <button id="liveBtn" class="toggle" aria-expanded="false" aria-controls="liveMenu" title="Play the drums with a MIDI device">◉ Play live</button>
       </div>
       <div class="tempo">
         <button id="slower" class="icon small" aria-label="Slower">−</button>

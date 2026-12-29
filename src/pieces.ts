@@ -1,6 +1,7 @@
 // The pieces of the 3D kit, and which one each written note is played on.
 
 import type { DrumId, Hit } from './song';
+import type { SoundId } from './sounds';
 
 export type PieceId = 'kick' | 'snare' | 'hihat' | 'tom1' | 'tom2' | 'floorTom' | 'crash' | 'crash2' | 'ride';
 
@@ -18,6 +19,9 @@ const PIECE_FOR_DRUM: Record<DrumId, PieceId> = {
   ride: 'ride',
   rideBell: 'ride',
 };
+
+/** The piece of a sound that already says which crash it is. */
+export const pieceFor = (sound: SoundId): PieceId => (sound === 'crash2' ? 'crash2' : PIECE_FOR_DRUM[sound]);
 
 /**
  * Which piece each hit lands on. There are two crash cymbals: a hand that is

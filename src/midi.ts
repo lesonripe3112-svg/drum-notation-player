@@ -4,7 +4,7 @@ import { suggestStickings } from './sticking';
 import type { DrumId, Hit, Song } from './song';
 
 /** General MIDI percussion key map (channel 10) to the drums on our kit. */
-const GM_DRUMS: Record<number, DrumId> = {
+export const GM_DRUMS: Record<number, DrumId> = {
   35: 'kick', 36: 'kick',
   37: 'crossStick',
   38: 'snare', 39: 'snare', 40: 'snare', // snare, clap, electric snare

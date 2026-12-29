@@ -213,6 +213,12 @@ button.note:active { transform: scale(0.85); }
 .volume { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px 0; font-size: 14px; }
 .volume input { flex: 1; min-width: 0; height: 32px; accent-color: #fff; }
 .volume output { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+.live-menu { padding: 12px 14px 14px; gap: 10px; }
+.live-menu p { margin: 0; font-size: 14px; line-height: 1.4; user-select: text; }
+.live-menu a { color: #93c5fd; overflow-wrap: anywhere; font-size: 14px; }
+.live-pad { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.live-actions { display: flex; gap: 8px; }
+.menu .live-actions button { display: block; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); padding: 8px 12px; }
 .credit { margin: 4px 12px 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 12px; line-height: 1.4; color: var(--muted); }
 .credit a { color: inherit; }
 
@@ -291,4 +297,9 @@ button.note:active { transform: scale(0.85); }
   body:has(.bar.pulling) .views { transition: none; }
   .brand { display: none; }
   body.editing .views { display: none; }
+}
+/* Room for all the buttons on a narrow phone */
+@media (max-width: 480px) {
+  .controls .word { display: none; }
+  .toggle { min-width: 44px; }
 }

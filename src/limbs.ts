@@ -38,12 +38,7 @@ export class LimbTimeline {
       const i = this.lists[h.limb].length; // counted per limb, so the feet never change where a stick lands
       const piece = this.pieces.get(h)!;
       const flat = h.drum === 'crossStick';
-      const pos = (kit.spots[h.drum] ?? kit.pieces[piece].hitPoint).clone();
-      if (h.limb === 'L' || h.limb === 'R') {
-        // Offsets follow the tilted surface, so the tip still touches it
-        const side = (h.limb === 'L' ? -1 : 1) * (flat ? 0 : CYMBALS.has(piece) ? 0.02 : 0.035);
-        pos.add(new THREE.Vector3(side + scatter(i) * 0.01, 0, scatter(i + 0.5) * 0.01).applyEuler(kit.pieces[piece].baseRotation));
-      }
+      const pos = landingSpot(kit, h.drum, piece, h.limb, i);
       const hit = { beat: h.beat, drum: h.drum, piece, pos, flat, velocity: h.velocity };
       this.lists[h.limb].push(hit);
       if (piece === 'hihat') this.hats.push(hit);
@@ -89,6 +84,17 @@ export class LimbTimeline {
     const next = i < n ? { hit: list[i], beat: k * L + list[i].beat } : { hit: list[0], beat: (k + 1) * L + list[0].beat };
     return { prev, next };
   }
+}
+
+/** Where a hit lands. `i` is any counter; it moves the spot a little, like a person's hits. */
+export function landingSpot(kit: Kit, drum: DrumId, piece: PieceId, limb: Limb, i: number): THREE.Vector3 {
+  const pos = (kit.spots[drum] ?? kit.pieces[piece].hitPoint).clone();
+  if (limb === 'L' || limb === 'R') {
+    // Offsets follow the tilted surface, so the tip still touches it
+    const side = (limb === 'L' ? -1 : 1) * (drum === 'crossStick' ? 0 : CYMBALS.has(piece) ? 0.02 : 0.035);
+    pos.add(new THREE.Vector3(side + scatter(i) * 0.01, 0, scatter(i + 0.5) * 0.01).applyEuler(kit.pieces[piece].baseRotation));
+  }
+  return pos;
 }
 
 const CYMBALS = new Set<PieceId>(['hihat', 'crash', 'crash2', 'ride']);
@@ -138,6 +144,7 @@ export class Stick {
   private fromGrip = new THREE.Vector3();
   private fromDir = new THREE.Vector3();
   private blend = 0;
+  private blendTime = 0.12;
   static readonly LENGTH = 0.41;
   /** From the hand to the tip: sticks are held about a third of the way up. */
   static readonly REACH = TIP;
@@ -213,7 +220,8 @@ export class Stick {
   }
 
   /** Glide from where the stick is now, instead of jumping, after play or stop. */
-  ease() {
+  ease(seconds = 0.12) {
+    this.blendTime = seconds;
     this.fromGrip.copy(this.grip);
     this.fromDir.copy(this.dir);
     this.blend = 1;
@@ -222,7 +230,7 @@ export class Stick {
   /** Take the pose set by play() or hover(), easing into it if asked. The result may be moved to avoid the other stick. */
   settle(dt: number): Rod {
     if (this.blend > 0) {
-      this.blend = Math.max(0, this.blend - dt / 0.12);
+      this.blend = Math.max(0, this.blend - dt / this.blendTime);
       const k = this.blend * this.blend;
       this.grip.lerp(this.fromGrip, k);
       this.dir.lerp(this.fromDir, k).normalize();
