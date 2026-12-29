@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0f1115" />
+    <title>Drum Notation Player</title>
+    <meta name="claude:search" content="A practice tool showing a rotatable 3D drum kit that plays drum grooves with the recorded sound of a real acoustic kit. Coloured left and right drumsticks strike each drum in time, so you can see which hand plays what. Beats are sorted into grooves, fills and chops; fills come after three bars of groove. Import a photo of drum sheet music or a MIDI file, fix notes in a step-grid editor, see suggested left/right stickings and tap to change them; songs are saved on your device and can be downloaded as MIDI files. Includes tempo, loop and camera view controls and works on phones and computers." />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <header class="top">
+      <div class="brand">Drum Player</div>
+      <div id="kinds" class="seg kinds" role="group" aria-label="Type of beat">
+        <button data-kind="groove">Grooves</button>
+        <button data-kind="fill">Fills</button>
+        <button data-kind="chop">Chops</button>
+      </div>
+      <select id="groove" aria-label="Song"></select>
+      <button id="importBtn" class="pill" aria-expanded="false" aria-controls="importMenu" title="Add a song">＋ Import</button>
+      <button id="editBtn" class="pill" aria-pressed="false" title="Show the notes, and change them or the hand that plays them">Edit</button>
+      <button id="downloadBtn" class="pill" aria-label="Download this song as a MIDI file" title="Download this song as a MIDI file">↓ MIDI</button>
+      <input id="midiFile" type="file" hidden />
+      <input id="photoFile" type="file" accept="image/*" hidden />
+    </header>
+    <div id="importMenu" class="menu" hidden>
+      <button id="importPhoto"><b>Photo of sheet music</b><span>Take or choose a picture</span></button>
+      <button id="importMidi"><b>MIDI file</b><span>A .mid file</span></button>
+      <button id="newSong"><b>Empty song</b><span>Tap in the notes yourself</span></button>
+    </div>
+
+    <div id="volumeMenu" class="menu volume-menu" role="group" aria-label="Volume" hidden>
+      <label class="volume">Volume <input id="volume" type="range" min="0" max="100" step="1" /><output></output></label>
+      <p class="credit">Drum sounds: <a href="https://www.bandshed.net/avldrumkits/" target="_blank" rel="noopener">AVL Drumkits</a> by Glen MacArthur, edited, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
+    </div>
+
+    <section id="editor" class="editor" hidden aria-label="Song editor">
+      <div class="editor-head">
+        <strong id="editorTitle"></strong>
+        <div class="seg" role="group" aria-label="What tapping changes">
+          <button id="modeHands" aria-pressed="true">L/R hands</button>
+          <button id="modeNotes" aria-pressed="false">Notes</button>
+        </div>
+        <span class="hint" id="editorHint"></span>
+        <span class="spacer"></span>
+        <label id="kindField" class="kind-field">Type
+          <select id="songKind">
+            <option value="groove">Groove</option>
+            <option value="fill">Fill</option>
+            <option value="chop">Chop</option>
+          </select>
+        </label>
+        <button id="resuggest" class="pill small" title="Replace all hand choices with the automatic suggestion">Auto L/R</button>
+        <button id="deleteSong" class="pill small danger">Delete song</button>
+        <button id="closeEditor" class="pill small" aria-label="Close">✕</button>
+      </div>
+      <div id="noteTools" class="note-tools" hidden>
+        <button id="undo" class="pill small">Undo</button>
+        <label>Grid
+          <select id="gridSteps">
+            <option value="2">8ths</option>
+            <option value="3">8th triplets</option>
+            <option value="4">16ths</option>
+            <option value="6">16th triplets</option>
+            <option value="8">32nds</option>
+            <option value="24">Finest</option>
+          </select>
+        </label>
+        <span id="barLabel" class="bar-label"></span>
+        <button id="copyBar" class="pill small">Copy bar before</button>
+        <button id="addBar" class="pill small">Add bar</button>
+        <button id="deleteBar" class="pill small">Delete bar</button>
+        <button id="barOk" class="pill small ok">Bar is right</button>
+        <button id="nextCheck" class="pill small warn"></button>
+        <label>Title <input id="songTitle" type="text" maxlength="80" /></label>
+        <label>Tempo <input id="songBpm" type="number" min="40" max="200" inputmode="numeric" /></label>
+      </div>
+    </section>
+
+    <section id="photo" class="photo" role="dialog" aria-modal="true" aria-label="Import from a photo" hidden>
+      <div class="photo-head">
+        <strong>Import from a photo</strong>
+        <span class="spacer"></span>
+        <button id="photoRotate" class="pill small">Rotate</button>
+        <button id="photoClose" class="pill small" aria-label="Close">✕</button>
+      </div>
+      <div id="photoStage" class="photo-stage"></div>
+      <div class="photo-foot">
+        <p id="photoStatus" role="status" aria-live="polite"></p>
+        <div class="photo-actions">
+          <label>Time
+            <select id="photoTime">
+              <option value="">As printed</option>
+              <option value="4">4/4</option>
+              <option value="3">3/4 or 6/8</option>
+              <option value="2">2/4</option>
+              <option value="5">5/4</option>
+              <option value="3.5">7/8</option>
+              <option value="6">12/8 or 6/4</option>
+            </select>
+          </label>
+          <span class="spacer"></span>
+          <button id="photoCancel" class="pill">Cancel</button>
+          <button id="photoManual" class="pill">Type in myself</button>
+          <button id="photoRead" class="pill primary">Read notes</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="drop" class="drop" hidden>Drop a photo or a MIDI file to import it</div>
+
+    <div class="legend">
+      <span class="chip l">L</span> Left stick
+      <span class="chip r">R</span> Right stick
+    </div>
+
+    <div id="now" class="now" aria-live="off"></div>
+
+    <div class="views">
+      <button data-view="drummer">Drummer</button>
+      <button data-view="front">Front</button>
+      <button data-view="top">Top</button>
+    </div>
+
+    <footer class="bar">
+      <button id="grip" class="grip"><span class="grip-line"></span><span class="grip-text">Controls</span></button>
+      <div class="count" id="count"></div>
+      <div class="controls">
+        <button id="stop" class="icon" aria-label="Back to start">⏮</button>
+        <button id="play" class="play" aria-label="Play">▶</button>
+        <button id="loop" class="toggle on" aria-pressed="true" aria-label="Loop">⟳ Loop</button>
+        <button id="volumeBtn" class="toggle" aria-expanded="false" aria-controls="volumeMenu" title="Volume">♪ Volume</button>
+      </div>
+      <div class="tempo">
+        <button id="slower" class="icon small" aria-label="Slower">−</button>
+        <input id="bpm" type="range" min="40" max="200" step="1" aria-label="Tempo" />
+        <button id="faster" class="icon small" aria-label="Faster">+</button>
+        <span id="bpmLabel" class="bpm"></span>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
