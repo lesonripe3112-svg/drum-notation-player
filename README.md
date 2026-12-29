@@ -19,7 +19,9 @@ Beats are sorted into grooves, fills and chops. Grooves and chops play as writte
 
 The sounds are recordings of real acoustic drums, each at five strengths, so ghost notes are soft hits and not loud ones turned down. Cross stick, open, closed and foot hi-hat, ride and ride bell are separate sounds. In the editor, tap a snare note again to make it a ghost note. "♪ Volume" sets the volume, which is kept on the device. The recordings come from the AVL Drumkits by Glen MacArthur and are licensed CC BY-SA 3.0; see `src/samples/CREDITS.md`.
 
-"◉ Play live" connects an electronic drum kit, pads or a keyboard by USB and plays the drums with it. Hits sound at once and move the sticks. MIDI does not say which hand plays, so L and R are a guess. While a song plays, the sticks keep showing the song and your own hits light up green. The usual General MIDI notes and those of common electronic kits work straight away; for other pads, hit the pad and pick its drum in the menu, which is kept on the device. This needs a browser with Web MIDI: Chrome or Edge on a computer, Chrome on Android, or Firefox on a computer. Safari and iPhone or iPad browsers do not have it, and claude.ai does not pass it on to artifacts, so there the menu links to the GitHub Pages version.
+You can play the drums with a computer keyboard: D hi-hat, F snare, V bass drum, and so on, with Shift for soft notes. "◉ Play live" lists the keys. Tap a drum there, then press a key or hit a pad to change it. This works in every browser, also on claude.ai.
+
+"◉ Play live" also connects an electronic drum kit, pads or a keyboard by USB and plays the drums with it. Hits sound at once and move the sticks. MIDI does not say which hand plays, so L and R are a guess. While a song plays, the sticks keep showing the song and your own hits light up green. The usual General MIDI notes and those of common electronic kits work straight away; others can be set in the menu. Your keys and pads are kept on the device. This needs a browser with Web MIDI: Chrome or Edge on a computer, Chrome on Android, or Firefox on a computer. Safari and iPhone or iPad browsers do not have it, and claude.ai does not pass it on to artifacts, so there the menu links to the GitHub Pages version.
 
 Next: practice polish (step 4).
 
@@ -51,6 +53,7 @@ npm run build    # single self-contained dist/index.html
 - `src/limbs.ts` – the sticks, and which hit each limb plays next
 - `src/midi.ts` – Standard MIDI File parser and GM drum map
 - `src/midiInput.ts` – hits from a MIDI device, and which sound each note plays
+- `src/keys.ts` – which key of a computer keyboard plays which drum
 - `src/live.ts` – moves the sticks for live hits
 - `src/liveMenu.ts` – the "Play live" menu
 - `src/midiWrite.ts` – writes a song as a Standard MIDI File

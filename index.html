@@ -36,13 +36,14 @@
     </div>
 
     <div id="liveMenu" class="menu volume-menu live-menu" role="group" aria-label="Play live" hidden>
+      <div id="liveInputs" class="live-inputs">
+        <p id="liveHint" role="status"></p>
+        <div id="liveDrums" class="live-drums"></div>
+        <button id="liveReset" class="pill small">Reset keys and pads</button>
+      </div>
       <p id="liveStatus" role="status"></p>
       <a id="liveElsewhere" href="https://lesonripe3112-svg.github.io/drum-notation-player/" target="_blank" rel="noopener" hidden>lesonripe3112-svg.github.io/drum-notation-player</a>
-      <label id="livePad" class="live-pad" hidden><span id="livePadNote"></span><select id="livePadSound"></select></label>
-      <div class="live-actions">
-        <button id="liveConnect" class="pill"></button>
-        <button id="liveReset" class="pill">Reset pads</button>
-      </div>
+      <button id="liveConnect" class="pill"></button>
     </div>
 
     <section id="editor" class="editor" hidden aria-label="Song editor">
@@ -142,7 +143,7 @@
         <button id="play" class="play" aria-label="Play">▶</button>
         <button id="loop" class="toggle on" aria-pressed="true" aria-label="Loop">⟳<span class="word"> Loop</span></button>
         <button id="volumeBtn" class="toggle" aria-expanded="false" aria-controls="volumeMenu" aria-label="Volume" title="Volume">♪<span class="word"> Volume</span></button>
-        <button id="liveBtn" class="toggle" aria-expanded="false" aria-controls="liveMenu" title="Play the drums with a MIDI device">◉ Play live</button>
+        <button id="liveBtn" class="toggle" aria-expanded="false" aria-controls="liveMenu" title="Play the drums with your keyboard or a MIDI device">◉ Play live</button>
       </div>
       <div class="tempo">
         <button id="slower" class="icon small" aria-label="Slower">−</button>

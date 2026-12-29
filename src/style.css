@@ -104,7 +104,7 @@ body.editing .legend { display: none; }
 }
 .icon { width: 44px; height: 44px; padding: 0; font-size: 18px; }
 .icon.small { width: 36px; height: 36px; }
-.toggle { height: 44px; }
+.toggle { height: 44px; white-space: nowrap; }
 .toggle.on { background: rgba(59, 130, 246, 0.25); border-color: rgba(59, 130, 246, 0.6); }
 .tempo { display: flex; align-items: center; gap: 8px; }
 .tempo input { width: 160px; accent-color: #fff; }
@@ -216,9 +216,19 @@ button.note:active { transform: scale(0.85); }
 .live-menu { padding: 12px 14px 14px; gap: 10px; }
 .live-menu p { margin: 0; font-size: 14px; line-height: 1.4; user-select: text; }
 .live-menu a { color: #93c5fd; overflow-wrap: anywhere; font-size: 14px; }
-.live-pad { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.live-actions { display: flex; gap: 8px; }
-.menu .live-actions button { display: block; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); padding: 8px 12px; }
+.live-menu { left: 14px; transform: none; width: min(400px, calc(100vw - 20px)); max-height: calc(100dvh - var(--footer-h, 100px) - var(--top-h) - 20px); overflow-y: auto; }
+.live-inputs { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.live-inputs p { min-height: 2.8em; }
+.live-drums { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.menu .live-drums button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; }
+.live-drums span { color: var(--text); }
+.live-drums .keys { display: flex; gap: 4px; }
+.live-drums kbd { min-width: 24px; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 5px; background: rgba(255, 255, 255, 0.1); font-size: 12px; font-weight: 600; font-family: inherit; line-height: 1.4; text-align: center; }
+.menu .live-drums button[aria-pressed='true'] { border-color: #3b82f6; background: rgba(59, 130, 246, 0.25); }
+.live-drums .played { animation: played 0.35s ease-out; }
+@keyframes played { from { background: rgba(34, 197, 94, 0.6); } }
+.live-menu .pill { justify-self: start; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); padding: 8px 12px; }
+.live-menu .pill.small { padding: 5px 10px; }
 .credit { margin: 4px 12px 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 12px; line-height: 1.4; color: var(--muted); }
 .credit a { color: inherit; }
 
@@ -298,8 +308,13 @@ button.note:active { transform: scale(0.85); }
   .brand { display: none; }
   body.editing .views { display: none; }
 }
-/* Room for all the buttons on a narrow phone */
-@media (max-width: 480px) {
+/* Room for all the buttons on narrow phones and small windows */
+@media (max-width: 480px), (min-width: 701px) and (max-width: 940px) {
   .controls .word { display: none; }
   .toggle { min-width: 44px; }
+}
+@media (min-width: 701px) and (max-width: 940px) {
+  .count { min-width: 0; }
+  .count .dot { width: 8px; height: 8px; }
+  .tempo input { width: clamp(50px, calc(100vw - 660px), 160px); }
 }

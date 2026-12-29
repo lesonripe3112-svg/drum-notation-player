@@ -1,5 +1,7 @@
-// The "Play live" menu: connects a MIDI device and sets which drum each pad plays.
+// The "Play live" menu: plays the drums with the computer keyboard or a MIDI device,
+// and sets which drum each key and pad plays.
 
+import { changeKey, keyName, keysOf, USUAL_KEYS, type KeyMap } from './keys';
 import { MidiInput, soundForNote, type MidiProblem, type PadMap } from './midiInput';
 import { insideClaude } from './reader';
 import { DRUM_LABELS } from './song';
@@ -12,14 +14,20 @@ interface Saved {
   /** Connect again when the app is opened. */
   on: boolean;
   pads: PadMap;
+  keys: KeyMap;
 }
 
+/** How hard a key hits, and with Shift held down, for ghost notes. */
+const KEY_VELOCITY = 0.88;
+const SOFT_KEY_VELOCITY = 0.4;
+
 function load(): Saved {
-  const saved: Saved = { on: false, pads: {} };
+  const saved: Saved = { on: false, pads: {}, keys: { ...USUAL_KEYS } };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved> | null;
     saved.on = raw?.on === true;
     for (const [note, sound] of Object.entries(raw?.pads ?? {})) if (sound in LABELS) saved.pads[Number(note)] = sound;
+    if (raw?.keys) saved.keys = Object.fromEntries(Object.entries(raw.keys).filter(([code, sound]) => keyName(code) && sound in LABELS));
   } catch {
     /* start with the usual pads */
   }
@@ -35,7 +43,9 @@ const PROBLEMS: Record<MidiProblem, string> = {
 interface Actions {
   /** Turns the sound on. Must run inside a tap. */
   unlock(): Promise<void>;
-  play(sound: SoundId, velocity: number): void;
+  play(sound: SoundId, velocity: number, fromKey?: boolean): void;
+  /** False while the keyboard is needed for something else. */
+  keysFree(): boolean;
   toast(text: string, error?: boolean): void;
 }
 
@@ -43,26 +53,35 @@ export class LiveMenu {
   private saved = load();
   private midi = new MidiInput((note, velocity) => this.hit(note, velocity), () => this.devicesChanged());
   private problem: MidiProblem | null = null;
-  private lastNote: number | null = null;
   private told = new Set<number>();
+  /** The drum that gets the next key or pad. */
+  private changing: SoundId | null = null;
+  /** Phones have no keyboard, so there the keys are only listed once one is used. */
+  private hasKeyboard = matchMedia('(any-pointer: fine)').matches;
   private status: HTMLElement;
   private connectBtn: HTMLButtonElement;
-  private pad: HTMLElement;
-  private padNote: HTMLElement;
-  private padSound: HTMLSelectElement;
+  private inputs: HTMLElement;
+  private hint: HTMLElement;
   private resetBtn: HTMLButtonElement;
+  private rows = new Map<SoundId, { row: HTMLButtonElement; keys: HTMLElement }>();
 
   constructor(private menu: HTMLElement, private button: HTMLButtonElement, private actions: Actions) {
     const find = <T extends HTMLElement>(id: string) => menu.querySelector<T>(`#${id}`)!;
     this.status = find('liveStatus');
     this.connectBtn = find('liveConnect');
-    this.pad = find('livePad');
-    this.padNote = find('livePadNote');
-    this.padSound = find('livePadSound');
+    this.inputs = find('liveInputs');
+    this.hint = find('liveHint');
     this.resetBtn = find('liveReset');
-    this.padSound.append(new Option('No drum', ''));
-    for (const [sound, label] of Object.entries(LABELS)) this.padSound.append(new Option(label, sound));
-    this.padSound.options[0].disabled = true;
+    const list = find('liveDrums');
+    for (const [sound, label] of Object.entries(LABELS) as [SoundId, string][]) {
+      const row = document.createElement('button'), name = document.createElement('span'), keys = document.createElement('span');
+      name.textContent = label;
+      keys.className = 'keys';
+      row.append(name, keys);
+      row.addEventListener('click', () => this.change(this.changing === sound ? null : sound));
+      list.append(row);
+      this.rows.set(sound, { row, keys });
+    }
 
     button.addEventListener('click', () => this.open(!this.isOpen));
     document.addEventListener('pointerdown', (e) => {
@@ -70,20 +89,14 @@ export class LiveMenu {
       if (!menu.contains(at) && !at.closest('footer.bar')) this.open(false);
     });
     this.connectBtn.addEventListener('click', () => void (this.midi.connected ? this.disconnect() : this.connect()));
-    this.padSound.addEventListener('change', () => {
-      if (this.lastNote === null) return;
-      const sound = this.padSound.value as SoundId;
-      this.saved.pads[this.lastNote] = sound;
-      this.save();
-      this.render();
-      this.actions.play(sound, 0.9);
-      this.padSound.blur(); // so the space bar plays and pauses again
-    });
     this.resetBtn.addEventListener('click', () => {
       this.saved.pads = {};
+      this.saved.keys = { ...USUAL_KEYS };
       this.save();
-      this.render();
+      this.change(null);
     });
+    // Before all other shortcuts, so that a new key does nothing else
+    window.addEventListener('keydown', (e) => this.key(e), true);
     find('liveElsewhere').hidden = !insideClaude();
     this.connectBtn.hidden = insideClaude();
     this.render();
@@ -95,6 +108,7 @@ export class LiveMenu {
   }
 
   open(open: boolean) {
+    if (!open && this.changing) this.change(null);
     this.menu.hidden = !open;
     this.button.setAttribute('aria-expanded', String(open));
   }
@@ -114,7 +128,6 @@ export class LiveMenu {
 
   private disconnect() {
     this.midi.disconnect();
-    this.lastNote = null;
     this.saved.on = false;
     this.save();
     this.render();
@@ -126,23 +139,67 @@ export class LiveMenu {
     this.render();
   }
 
+  /** Waits for a new key or pad for this drum, or stops waiting. */
+  private change(sound: SoundId | null) {
+    this.changing = sound;
+    this.render();
+  }
+
+  private key(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.changing) {
+      if (e.key === 'Tab') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat || e.key === 'Shift') return;
+      if (e.key === 'Escape') return this.change(null);
+      if (!keyName(e.code)) {
+        this.hint.textContent = 'That key cannot play a drum. Press a letter or a number.';
+        return;
+      }
+      this.saved.keys = changeKey(this.saved.keys, this.changing, e.code);
+      this.save();
+      this.change(null);
+    }
+    const sound = this.saved.keys[e.code];
+    const at = e.target;
+    const typing = at instanceof HTMLSelectElement || (at instanceof HTMLInputElement && at.type !== 'range');
+    if (!sound || e.repeat || typing || !this.actions.keysFree()) return;
+    if (!this.hasKeyboard) {
+      this.hasKeyboard = true;
+      this.render();
+    }
+    this.play(sound, e.shiftKey ? SOFT_KEY_VELOCITY : KEY_VELOCITY, true);
+  }
+
   private hit(note: number, velocity: number) {
+    if (this.changing) {
+      this.saved.pads[note] = this.changing;
+      this.save();
+      this.change(null);
+    }
     const sound = soundForNote(note, this.saved.pads);
-    if (sound) this.actions.play(sound, velocity);
-    else if (!this.isOpen && !this.told.has(note)) {
+    if (sound) this.play(sound, velocity);
+    else if (this.isOpen) this.hint.textContent = 'That pad has no drum yet. Tap a drum here, then hit the pad again.';
+    else if (!this.told.has(note)) {
       this.told.add(note);
-      this.actions.toast('That pad has no drum yet. Hit it again with "Play live" open to choose one.');
+      this.actions.toast('That pad has no drum yet. Open "Play live", tap a drum, then hit the pad.');
     }
-    // Not while the list is being used, or a second pad would change what is chosen
-    if (note !== this.lastNote && document.activeElement !== this.padSound) {
-      this.lastNote = note;
-      if (this.isOpen) this.render();
-    }
+  }
+
+  private play(sound: SoundId, velocity: number, fromKey = false) {
+    this.actions.play(sound, velocity, fromKey);
+    if (!this.isOpen) return;
+    // Show in the list what was played
+    const { row } = this.rows.get(sound)!;
+    row.classList.remove('played');
+    void row.offsetWidth; // starts the flash again
+    row.classList.add('played');
   }
 
   private render() {
     const { connected, devices } = this.midi;
-    let text = 'Connect an electronic drum kit, pads or a keyboard by USB, and play the drums here.';
+    let text = 'You can also connect an electronic drum kit, pads or a MIDI keyboard by USB.';
     if (insideClaude()) text = 'MIDI devices do not work inside Claude. Open the web version in Chrome or Edge:';
     else if (!MidiInput.supported) text = PROBLEMS.unsupported;
     else if (this.problem) text = PROBLEMS[this.problem];
@@ -153,12 +210,18 @@ export class LiveMenu {
     if (!MidiInput.supported) this.connectBtn.hidden = true;
     this.button.classList.toggle('on', connected && devices.length > 0);
 
-    this.pad.hidden = this.lastNote === null || !devices.length;
-    if (this.lastNote !== null) {
-      this.padNote.textContent = `Last pad (note ${this.lastNote})`;
-      this.padSound.value = soundForNote(this.lastNote, this.saved.pads) ?? '';
+    // Without a keyboard or pads there is nothing to list
+    this.inputs.hidden = !this.hasKeyboard && !devices.length;
+    const either = this.hasKeyboard && devices.length ? 'key or pad' : devices.length ? 'pad' : 'key';
+    this.hint.textContent = this.changing
+      ? `${LABELS[this.changing]}: ${this.hasKeyboard ? 'press a new key' : ''}${either === 'key or pad' ? ' or ' : ''}${devices.length ? 'hit a pad' : ''}${this.hasKeyboard ? '. Esc cancels.' : '.'}`
+      : `${this.hasKeyboard ? 'Press the keys to play, with Shift for soft notes. ' : ''}Tap a drum to change its ${either}.`;
+    for (const [sound, { row, keys }] of this.rows) {
+      const names = keysOf(this.saved.keys, sound).map((code) => keyName(code)!);
+      keys.replaceChildren(...names.map((n) => Object.assign(document.createElement('kbd'), { textContent: n })));
+      keys.hidden = !this.hasKeyboard;
+      row.setAttribute('aria-pressed', String(this.changing === sound));
     }
-    this.resetBtn.hidden = !connected || !Object.keys(this.saved.pads).length;
   }
 
   private save() {

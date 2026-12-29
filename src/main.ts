@@ -200,6 +200,7 @@ ui.groove.addEventListener('change', () => {
   if (!song) return;
   lastPicked[shownKind] = ui.groove.value;
   loadSong(song);
+  ui.groove.blur(); // so the keys play drums and not this list
 });
 
 function loadSong(song: Song) {
@@ -650,15 +651,16 @@ function fireHitsBetween(from: number, to: number) {
   }
 }
 
-// ---------- playing live on a MIDI device ----------
+// ---------- playing live, with keys or a MIDI device ----------
 const LIVE_COLOR = 0x22c55e;
 const live = new LivePlay(kit, sticks);
-function liveHit(sound: SoundId, velocity: number) {
+function liveHit(sound: SoundId, velocity: number, fromKey = false) {
   const { ctx } = player.kit;
   const now = performance.now() / 1000;
   lastTouch = performance.now();
-  // Browsers keep the sound off until the first tap on the page
+  // Browsers keep the sound off until the first tap or key
   if (ctx.state === 'running') player.kit.play(sound, ctx.currentTime, velocity);
+  else if (fromKey) void player.kit.unlock().then(() => performance.now() / 1000 - now < 0.3 && player.kit.play(sound, ctx.currentTime, velocity));
   else toast('Tap the screen once to turn the sound on.');
   const limb = live.limbFor(sound, now);
   const hit = { drum: drumOf(sound), limb, velocity };
@@ -669,7 +671,7 @@ function liveHit(sound: SoundId, velocity: number) {
     showHit(hit, pieceFor(sound));
   }
 }
-const liveMenu = new LiveMenu(byId('liveMenu'), byId<HTMLButtonElement>('liveBtn'), { unlock: () => player.kit.unlock(), play: liveHit, toast });
+const liveMenu = new LiveMenu(byId('liveMenu'), byId<HTMLButtonElement>('liveBtn'), { unlock: () => player.kit.unlock(), play: liveHit, toast, keysFree: () => !photoPanel.isOpen });
 for (const type of ['pointerup', 'keydown']) window.addEventListener(type, () => void player.kit.unlock(), { once: true });
 
 let wasPlaying = false;
