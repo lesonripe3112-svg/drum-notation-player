@@ -19,18 +19,27 @@ export class DrumSampler {
   /** The open hi-hat that is still ringing. */
   private openHat: { gain: GainNode; time: number } | null = null;
 
-  constructor(readonly ctx: BaseAudioContext = new AudioContext({ latencyHint: 'interactive' })) {
-    // Gentle, like on a finished recording: it holds the loudest hits together
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -12;
-    comp.knee.value = 10;
-    comp.ratio.value = 2.5;
-    comp.attack.value = 0.008;
-    comp.release.value = 0.12;
+  private volume = 1;
+  /** The copy for playing live, which keeps the same volume. */
+  private liveCopy: DrumSampler | null = null;
+
+  /**
+   * A copy for playing live: it answers a hit as fast as the computer can, and
+   * uses the recordings that this one has loaded. Songs are planned ahead, so
+   * for them a larger, safer sound buffer costs nothing.
+   */
+  forLive(): DrumSampler {
+    return (this.liveCopy ??= new DrumSampler(new AudioContext({ latencyHint: 0 }), this));
+  }
+
+  /** `source` is set in the copy for playing live. */
+  constructor(readonly ctx: BaseAudioContext = new AudioContext({ latencyHint: 'interactive' }), source?: DrumSampler) {
+    const comp = source ? softLimit(ctx) : gentleCompressor(ctx);
     this.out = ctx.createGain();
     this.out.gain.value = 1.35;
     this.master = ctx.createGain();
-    this.out.connect(comp).connect(this.master).connect(ctx.destination);
+    this.out.connect(comp.input);
+    comp.output.connect(this.master).connect(ctx.destination);
 
     // The drums were recorded up close; a small room around them puts the kit in one place
     const room = ctx.createConvolver();
@@ -45,13 +54,29 @@ export class DrumSampler {
       pan.connect(room);
       this.inputs[sound] = pan;
     }
-    this.ready = this.load();
+    if (source) {
+      this.buffers = source.buffers;
+      this.master.gain.value = source.volume ** 2;
+    }
+    this.ready = source ? source.ready : this.load();
   }
 
   /** 0 (silent) to 1. */
   setVolume(volume: number) {
+    this.volume = volume;
+    this.liveCopy?.setVolume(volume);
     // Squared, because ears hear equal steps that way. It glides, so dragging does not crackle.
     this.master.gain.setTargetAtTime(volume * volume, this.ctx.currentTime, 0.015);
+  }
+
+  /** Seconds the browser says the sound needs from here to the speakers. */
+  get delay(): number {
+    return this.ctx instanceof AudioContext ? (this.ctx.baseLatency || 0) + (this.ctx.outputLatency || 0) : 0;
+  }
+
+  /** Stops using the sound device until unlock(). */
+  rest() {
+    if (this.ctx instanceof AudioContext && this.ctx.state === 'running') void this.ctx.suspend();
   }
 
   async unlock() {
@@ -111,6 +136,40 @@ function bytes(dataUrl: string): ArrayBuffer {
   const out = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
   return out.buffer;
+}
+
+interface Effect {
+  input: AudioNode;
+  output: AudioNode;
+}
+
+/** Gentle, like on a finished recording: it holds the loudest hits together. It delays the sound by 6 ms. */
+function gentleCompressor(ctx: BaseAudioContext): Effect {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -12;
+  comp.knee.value = 10;
+  comp.ratio.value = 2.5;
+  comp.attack.value = 0.008;
+  comp.release.value = 0.12;
+  return { input: comp, output: comp };
+}
+
+/** The compressor also makes everything about this much louder, so live playing gets the same. */
+const COMPRESSOR_GAIN = 1.32;
+/** Without any delay: leaves the sound alone, and only rounds off peaks that would crackle. */
+function softLimit(ctx: BaseAudioContext): Effect {
+  const range = 4, knee = 0.75; // peaks up to `range` are rounded, starting at `knee`
+  const input = ctx.createGain();
+  input.gain.value = COMPRESSOR_GAIN / range;
+  const shape = ctx.createWaveShaper();
+  const size = 8193;
+  shape.curve = Float32Array.from({ length: size }, (_, i) => {
+    const x = ((i / (size - 1)) * 2 - 1) * range;
+    const over = Math.abs(x) - knee;
+    return over <= 0 ? x : Math.sign(x) * (knee + (1 - knee) * Math.tanh(over / (1 - knee)));
+  });
+  input.connect(shape);
+  return { input, output: shape };
 }
 
 /** MP3 decoders put a little silence in front, not the same in every browser. Finds the hit, so all notes are on time. */

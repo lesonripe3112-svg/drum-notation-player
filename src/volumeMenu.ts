@@ -15,7 +15,7 @@ function loadVolume(): number {
 }
 
 export class VolumeMenu {
-  constructor(private menu: HTMLElement, private button: HTMLButtonElement, kit: DrumSampler, isPlaying: () => boolean) {
+  constructor(private menu: HTMLElement, private button: HTMLButtonElement, kit: DrumSampler, heard: () => DrumSampler, isPlaying: () => boolean) {
     const slider = menu.querySelector('input')!, text = menu.querySelector('output')!;
     const apply = () => {
       text.textContent = slider.value === '0' ? 'Muted' : `${slider.value}%`;
@@ -31,8 +31,9 @@ export class VolumeMenu {
         /* it then lasts until the page closes */
       }
       // One hit to hear the new volume, unless a song is playing
-      await kit.unlock();
-      if (!isPlaying()) kit.play('snare', kit.ctx.currentTime, 0.9);
+      const now = heard();
+      await now.unlock();
+      if (!isPlaying()) now.play('snare', now.ctx.currentTime, 0.9);
     });
     button.addEventListener('click', () => this.open(!this.isOpen));
     document.addEventListener('pointerdown', (e) => {

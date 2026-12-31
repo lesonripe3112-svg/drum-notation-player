@@ -547,7 +547,10 @@ ui.loop.addEventListener('click', () => {
 });
 player.onEnded = refreshPlay;
 
-const volumeMenu = new VolumeMenu(byId('volumeMenu'), byId<HTMLButtonElement>('volumeBtn'), player.kit, () => player.playing);
+let liveTab = false;
+/** The sound that is in use: each tab has its own. */
+const heard = () => (liveTab ? player.kit.forLive() : player.kit);
+const volumeMenu = new VolumeMenu(byId('volumeMenu'), byId<HTMLButtonElement>('volumeBtn'), player.kit, heard, () => player.playing);
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -656,21 +659,22 @@ function fireHitsBetween(from: number, to: number) {
 // ---------- the two tabs: songs from MIDI, or playing live with keys or a MIDI device ----------
 const LIVE_COLOR = 0x22c55e;
 const liveFeet = new LiveFeet(kit);
-let liveTab = false;
 function liveHit(sound: SoundId, velocity: number, fromKey = false) {
-  const { ctx } = player.kit;
+  const drums = player.kit.forLive();
+  const { ctx } = drums;
   const now = performance.now() / 1000;
   lastTouch = performance.now();
   // Browsers keep the sound off until the first tap or key
-  if (ctx.state === 'running') player.kit.play(sound, ctx.currentTime, velocity);
-  else if (fromKey) void player.kit.unlock().then(() => performance.now() / 1000 - now < 0.3 && player.kit.play(sound, ctx.currentTime, velocity));
+  if (ctx.state === 'running') drums.play(sound, ctx.currentTime, velocity);
+  else if (fromKey) void drums.unlock().then(() => performance.now() / 1000 - now < 0.3 && drums.play(sound, ctx.currentTime, velocity));
   else toast('Tap the screen once to turn the sound on.');
   liveFeet.strike(sound, now);
   showHit({ drum: sound === 'crash2' ? 'crash' : sound, limb: 'R', velocity }, pieceFor(sound), LIVE_COLOR);
 }
-const liveMenu = new LiveMenu(byId('liveMenu'), byId<HTMLButtonElement>('liveBtn'), { unlock: () => player.kit.unlock(), play: liveHit, toast, active: () => liveTab && !photoPanel.isOpen });
-for (const type of ['pointerup', 'keydown']) window.addEventListener(type, () => void player.kit.unlock(), { once: true });
+const liveMenu = new LiveMenu(byId('liveMenu'), byId<HTMLButtonElement>('liveBtn'), { unlock: () => heard().unlock(), play: liveHit, toast, soundDelay: () => player.kit.forLive().delay, active: () => liveTab && !photoPanel.isOpen });
+for (const type of ['pointerup', 'keydown']) window.addEventListener(type, () => void heard().unlock());
 
+let songSharpness = SHARPEST;
 function setTab(toLive: boolean) {
   if (toLive === liveTab) return;
   liveTab = toLive;
@@ -684,7 +688,13 @@ function setTab(toLive: boolean) {
     setEditorOpen(false);
     setMenu(false);
     for (const p of pops) p.age = 1; // gone in the next picture
-  }
+    player.kit.rest();
+  } else player.kit.forLive().rest();
+  // A hit has to wait for the picture being drawn, so while playing live pictures are quick to draw
+  if (toLive) songSharpness = renderer.getPixelRatio();
+  renderer.setPixelRatio(toLive ? Math.min(songSharpness, SOFTEST) : songSharpness);
+  resize();
+  void heard().unlock();
   volumeMenu.open(false);
   liveMenu.open(toLive);
 }
@@ -744,7 +754,10 @@ for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) window.ad
 /** Nothing is happening: the sticks only hover. Then half the pictures will do, which saves battery. */
 const resting = () => !player.playing && !viewAnim && !pops.length && performance.now() - lastTouch > 1500;
 let lastDrawn = 0;
+/** Without sticks nothing moves by itself, so once the cymbals hang still the picture can stay as it is. */
+const still = () => liveTab && !viewAnim && performance.now() - lastTouch > 6000;
 function loop(now: number) {
+  if (still()) return;
   if (resting() && now - lastDrawn < 30) return;
   lastDrawn = now;
   frame();
@@ -838,6 +851,7 @@ function centreKit() {
 }
 
 function resize() {
+  lastTouch = performance.now(); // draw again
   const w = window.innerWidth;
   const h = window.innerHeight;
   renderer.setSize(w, h, false);

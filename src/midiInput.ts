@@ -30,7 +30,7 @@ export class MidiInput {
   /** Names of the devices that are plugged in. */
   devices: string[] = [];
 
-  constructor(private onHit: (note: number, velocity: number) => void, private onDevices: () => void) {}
+  constructor(private onHit: (note: number, velocity: number, time: number) => void, private onDevices: () => void) {}
 
   static get supported() {
     return 'requestMIDIAccess' in navigator;
@@ -81,7 +81,7 @@ export class MidiInput {
     for (const input of inputs) {
       input.onmidimessage = (e) => {
         const hit = e.data && readHit(e.data);
-        if (hit) this.onHit(hit.note, hit.velocity);
+        if (hit) this.onHit(hit.note, hit.velocity, e.timeStamp);
       };
     }
     const devices = inputs.map((i) => i.name || 'MIDI device');
