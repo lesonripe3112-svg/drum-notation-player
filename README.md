@@ -23,6 +23,8 @@ The app has two tabs. "Play from MIDI" is the song player described above. "Play
 
 Live, a computer keyboard plays the drums: D hi-hat, F snare, V bass drum, and so on, with Shift for soft notes. "Keys and pads" lists the keys. Tap a drum there, then press a key or hit a pad to change it; your choices are kept on the device. This works in every browser, also on claude.ai.
 
+Live hits have their own sound path with the smallest sound buffer the browser offers and no compressor, which would delay every hit by 6 ms. "Keys and pads" shows the delay that is left: how long hits waited in the app, and what the browser reports for the sound device.
+
 "Keys and pads" also connects an electronic drum kit, pads or a keyboard by USB. The usual General MIDI notes and those of common electronic kits work straight away. This needs a browser with Web MIDI: Chrome or Edge on a computer, Chrome on Android, or Firefox on a computer. Safari and iPhone or iPad browsers do not have it, and claude.ai does not pass it on to artifacts, so there the menu links to the GitHub Pages version.
 
 Next: practice polish (step 4).

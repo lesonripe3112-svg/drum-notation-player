@@ -44,6 +44,8 @@ interface Actions {
   /** Turns the sound on. Must run inside a tap. */
   unlock(): Promise<void>;
   play(sound: SoundId, velocity: number, fromKey?: boolean): void;
+  /** Seconds from the app to the speakers, as far as the browser knows. */
+  soundDelay(): number;
   /** Whether hits should sound now. */
   active(): boolean;
   toast(text: string, error?: boolean): void;
@@ -51,7 +53,7 @@ interface Actions {
 
 export class LiveMenu {
   private saved = load();
-  private midi = new MidiInput((note, velocity) => this.hit(note, velocity), () => this.devicesChanged());
+  private midi = new MidiInput((note, velocity, time) => this.hit(note, velocity, time), () => this.devicesChanged());
   private problem: MidiProblem | null = null;
   private told = new Set<number>();
   /** The drum that gets the next key or pad. */
@@ -59,6 +61,9 @@ export class LiveMenu {
   /** Phones have no keyboard, so there the keys are only listed once one is used. */
   private hasKeyboard = matchMedia('(any-pointer: fine)').matches;
   private status: HTMLElement;
+  private delay: HTMLElement;
+  /** How long the last hits waited before the app could play them, in ms. */
+  private waits: number[] = [];
   private connectBtn: HTMLButtonElement;
   private inputs: HTMLElement;
   private hint: HTMLElement;
@@ -68,6 +73,7 @@ export class LiveMenu {
   constructor(private menu: HTMLElement, private button: HTMLButtonElement, private actions: Actions) {
     const find = <T extends HTMLElement>(id: string) => menu.querySelector<T>(`#${id}`)!;
     this.status = find('liveStatus');
+    this.delay = find('liveDelay');
     this.connectBtn = find('liveConnect');
     this.inputs = find('liveInputs');
     this.hint = find('liveHint');
@@ -169,10 +175,10 @@ export class LiveMenu {
       this.hasKeyboard = true;
       this.render();
     }
-    this.play(sound, e.shiftKey ? SOFT_KEY_VELOCITY : KEY_VELOCITY, true);
+    this.play(sound, e.shiftKey ? SOFT_KEY_VELOCITY : KEY_VELOCITY, e.timeStamp, true);
   }
 
-  private hit(note: number, velocity: number) {
+  private hit(note: number, velocity: number, time: number) {
     if (!this.actions.active()) return;
     if (this.changing) {
       this.saved.pads[note] = this.changing;
@@ -180,7 +186,7 @@ export class LiveMenu {
       this.change(null);
     }
     const sound = soundForNote(note, this.saved.pads);
-    if (sound) this.play(sound, velocity);
+    if (sound) this.play(sound, velocity, time);
     else if (this.isOpen) this.hint.textContent = 'That pad has no drum yet. Tap a drum here, then hit the pad again.';
     else if (!this.told.has(note)) {
       this.told.add(note);
@@ -188,14 +194,20 @@ export class LiveMenu {
     }
   }
 
-  private play(sound: SoundId, velocity: number, fromKey = false) {
+  private play(sound: SoundId, velocity: number, time: number, fromKey = false) {
     this.actions.play(sound, velocity, fromKey);
+    this.waits.push(Math.max(0, performance.now() - time));
+    if (this.waits.length > 20) this.waits.shift();
     if (!this.isOpen) return;
     // Show in the list what was played
     const { row } = this.rows.get(sound)!;
     row.classList.remove('played');
     void row.offsetWidth; // starts the flash again
     row.classList.add('played');
+    const app = this.waits.reduce((a, b) => a + b) / this.waits.length;
+    const out = this.actions.soundDelay() * 1000;
+    this.delay.hidden = false;
+    this.delay.textContent = `Delay: about ${Math.round(app)} ms in the app${out ? ` and ${Math.round(out)} ms in the computer's sound` : ''}.`;
   }
 
   private render() {
